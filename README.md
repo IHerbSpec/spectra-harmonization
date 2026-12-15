@@ -2,7 +2,12 @@
 
 A collaborative repository for the IHerbSpec spectral data harmonization project. 
 
-Currently, the repo hosts the scripts to run the shiny app for spectral data quality control (QC). See instructions and functionality below.
+Project documents:
+[Concept Note: Harmonizing Spectral Reflectance Data Across Instruments](https://docs.google.com/document/d/1wFhls8bA7amvUQ9SI8TDcUrWyOrsuYoAzysWr6dEeVA/edit?usp=sharing)
+[Appendix I: Data harmonization materials ](https://docs.google.com/document/d/1QQNpNirbswNijxYUDayrlaoPShcGdZldOmLfetiGIf4/edit?usp=sharing)
+[Appendix II: Measurement and metadata protocol](https://docs.google.com/document/d/1W4qnylcvcscRP1e4GUldb6nxxLsuR12HL7QZ-eJv3zg/edit?usp=sharing)
+
+This repo hosts the scripts to run the shiny app for spectral data quality analysis and quality control (QA/QC). See instructions and functionality below.
 
 Additional subdirectories for data transformation and analysis can be added to the `analyses/` directory in the future as the project develops.
 
