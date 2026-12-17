@@ -153,7 +153,7 @@ All outputs are written to `shiny_qc_outputs/` inside the selected spectral file
 
 ---
 
-## Batch QC script (`qc_spectra_files.R`)
+## Alternative batch QC script (`qc_spectra_files.R`)
 
 Optionally, this is a non-interactive alternative for generating QC plots and file counts.
 
@@ -169,10 +169,7 @@ The script will:
 
 ## analyses/
 
-An open folder for future work where participating researchers to share data transformation scripts, exploratory analyses, visualisations, and downstream harmonization workflows.
+Navigate to this folder to access datasets and analysis scripts and workflows.
 
 ---
 
-## Notes
-
-Raw spectral files and outputs should generally not be committed to the repository. Add data file and outputs folders to `.gitignore` if you have moved such things into the repo folder.
