@@ -6,8 +6,8 @@ Before interpreting any outputs, run from the repository root:
 
 ```bash
 Rscript analyses/tests/run_tests.R
-Rscript analyses/R/00_make_example.R
-Rscript analyses/run_all.R
+Rscript analyses/old_scripts/00_make_example.R
+Rscript analyses/run_example.R
 Rscript analyses/tests/check_example.R
 ```
 

@@ -1,9 +1,9 @@
 # ============================================================
-# IHerbSpec data harmonization QC + metadata Shiny app
+# IHerbSpec data harmonization QC + metadata Shiny app v2
 #
 # Place this file at the root of the spectra-harmonization repo
 # and run with:
-#   shiny::runApp("app.R")
+#   shiny::runApp("spectra-files-qc-app.R")
 #
 # Required packages:
 #   install.packages(c("shiny", "shinyFiles", "tidyverse", "DT", "plotly", "fs"))
@@ -24,6 +24,7 @@ library(spectrolab)
 
 VALID_EXTENSIONS <- c("sed", "sig", "asd", "txt")
 MIN_EXPECTED_FILES <- 5
+UNCLASSIFIED_MATERIAL <- "Unclassified"
 
 DEFAULT_PROJECT_ID <- "dataHarmonization2026"
 DEFAULT_BACKGROUND_CLASS <- "BGB"
@@ -69,6 +70,16 @@ list_spectral_files <- function(spectra_dir) {
   )
 }
 
+# Full names and abbreviations from the IHerbSpec protocol, Table 4.5.
+PROTOCOL_TARGET_CODES <- c(
+  WhiteReference = "W", WhiteCalibratedReference = "WC",
+  BlackBackground = "B", BlackCalibratedReference = "BC", Paper = "P",
+  LeafAbaxial = "AB", LeafAdaxial = "AD", Leaf = "LF",
+  Petal = "PT", Inflorescence = "IF", Bract = "BR", Fruit = "FR",
+  "Photosynthetic-SucculentStem" = "PSS", OuterBark = "OB", InnerBark = "IB",
+  HerbaceousStem = "HS", Wood = "WD"
+)
+
 parse_filenames <- function(file_inventory, kitNumber_default = NA_character_) {
   
   material_regex <- paste0(
@@ -77,12 +88,25 @@ parse_filenames <- function(file_inventory, kitNumber_default = NA_character_) {
     ")(?=_|$)"
   )
   
+  target_regex <- "(?i)(?:^|[_.])(TC[A-Z0-9][A-Z0-9-]*)(?=[_.]|$)"
+  protocol_classes <- paste0("tc", tolower(unname(PROTOCOL_TARGET_CODES)))
+  protocol_lookup <- setNames(
+    protocol_classes, paste0("tc", tolower(names(PROTOCOL_TARGET_CODES)))
+  )
+
   parsed <- file_inventory |>
     mutate(
       material_match = str_match(filename_no_ext, material_regex)[, 3],
-      targetClass = str_to_lower(material_match),
+      target_token = str_to_lower(str_match(filename_no_ext, target_regex)[, 2]),
+      kit_target = str_to_lower(material_match),
+      # Calibrated standards can append a serial number to the class code.
+      protocol_target = coalesce(
+        unname(protocol_lookup[target_token]),
+        str_replace(target_token, "^(tcwc|tcbc)[0-9][a-z0-9-]*$", "\\1")
+      ),
+      targetClass = coalesce(kit_target, protocol_target),
       
-      material_valid = !is.na(targetClass) & targetClass %in% VALID_MATERIALS,
+      material_valid = !is.na(targetClass),
       
       measurementIndex = str_match(filename_no_ext, "(?:^|_)([0-9]+)$")[, 2],
       measurementIndex_int = suppressWarnings(as.integer(measurementIndex)),
@@ -99,17 +123,21 @@ parse_filenames <- function(file_inventory, kitNumber_default = NA_character_) {
       
       # For visual QC, group by material only. Do not include kitNumber here,
       # because kitNumber can be blank until export.
-      material_id = targetClass,
+      material_id = coalesce(targetClass, UNCLASSIFIED_MATERIAL),
       
       filename_type = case_when(
-        material_valid ~ "material_identifier_found",
+        !is.na(kit_target) ~ "material_identifier_found",
+        protocol_target %in% protocol_classes ~ "protocol_target",
+        material_valid ~ "custom_tc_target",
         TRUE ~ "no_valid_material_identifier"
       ),
       
       filename_ok = material_valid
-    )
+    ) |>
+    select(-kit_target, -protocol_target)
   
   list(
+    qc = parsed,
     valid = parsed |>
       filter(material_valid),
     
@@ -118,14 +146,15 @@ parse_filenames <- function(file_inventory, kitNumber_default = NA_character_) {
   )
 }
 
-check_file_counts <- function(valid_files, min_expected_files = MIN_EXPECTED_FILES) {
-  valid_files |>
+check_file_counts <- function(qc_files, min_expected_files = MIN_EXPECTED_FILES) {
+  qc_files |>
     count(targetClass, material_id, name = "n_files") |>
     mutate(
-      qc_flag = if_else(
-        n_files < min_expected_files,
-        paste0("FLAG: fewer than ", min_expected_files, " files"),
-        "OK"
+      targetClass = coalesce(targetClass, material_id),
+      qc_flag = case_when(
+        material_id == UNCLASSIFIED_MATERIAL ~ "No target class",
+        n_files < min_expected_files ~ paste0("FLAG: fewer than ", min_expected_files, " files"),
+        TRUE ~ "OK"
       )
     ) |>
     arrange(desc(qc_flag != "OK"), targetClass)
@@ -173,6 +202,13 @@ read_spectral_files <- function(valid_files) {
 spectra_to_long <- function(spec, valid_files) {
   spec_df <- as.data.frame(spec, fix_names = "none", metadata = FALSE)
   names(spec_df)[1] <- "sample_name"
+  if (nrow(spec_df) == 1L && nrow(valid_files) == 1L) {
+    spec_df$sample_name <- valid_files$short_filename
+  }
+  extension_pattern <- regex(
+    paste0("\\.(", paste(VALID_EXTENSIONS, collapse = "|"), ")$"),
+    ignore_case = TRUE
+  )
 
   spec_df |>
     pivot_longer(
@@ -182,7 +218,7 @@ spectra_to_long <- function(spec, valid_files) {
     ) |>
     mutate(
       wavelength = as.numeric(wavelength),
-      filename_no_ext = tools::file_path_sans_ext(basename(sample_name))
+      filename_no_ext = str_remove(basename(sample_name), extension_pattern)
     ) |>
     left_join(
       valid_files |>
@@ -198,10 +234,33 @@ spectra_to_long <- function(spec, valid_files) {
     filter(!is.na(material_id))
 }
 
-plot_material_static <- function(spectra_long, material_name) {
+read_qc_spectra <- function(qc_files) {
+  read_long <- function(files) spectra_to_long(read_spectral_files(files), files)
+
+  # A batch may fail when scans use different wavelength grids.
+  if (!anyDuplicated(qc_files$filename_no_ext)) {
+    batch <- tryCatch(read_long(qc_files), error = function(e) NULL)
+    if (!is.null(batch) && setequal(batch$short_filename, qc_files$short_filename)) {
+      return(batch)
+    }
+  }
+
+  bind_rows(lapply(seq_len(nrow(qc_files)), function(i) {
+    file <- qc_files[i, , drop = FALSE]
+    tryCatch(read_long(file), error = function(e) {
+      warning("QC skipped ", file$short_filename, ": ", conditionMessage(e), call. = FALSE)
+      NULL
+    })
+  }))
+}
+
+plot_material_static <- function(spectra_long, material_name, flagged_files = character()) {
   dat <- spectra_long |>
     filter(material_id == material_name) |>
-    mutate(file_label = str_remove(short_filename, paste0("\\.", extension, "$")))
+    mutate(
+      flagged = short_filename %in% flagged_files,
+      file_label = if_else(flagged, paste0(short_filename, " [flagged]"), short_filename)
+    )
 
   label_dat <- dat |>
     group_by(short_filename) |>
@@ -209,23 +268,23 @@ plot_material_static <- function(spectra_long, material_name) {
     ungroup()
 
   ggplot(dat, aes(x = wavelength, y = reflectance, group = short_filename, color = short_filename)) +
-    geom_line(linewidth = 0.55, alpha = 0.85, show.legend = FALSE) +
+    geom_line(aes(linetype = flagged), linewidth = 0.55, alpha = 0.85, show.legend = FALSE) +
     geom_text(
       data = label_dat,
-      aes(label = file_label),
+      aes(label = file_label, fontface = if_else(flagged, "bold", "plain")),
       hjust = 0,
       size = 2.5,
       show.legend = FALSE,
-      position = position_jitter(width = 5, height = 0.1)
+      position = position_jitter(width = 0, height = 0.025, seed = 1)
     ) +
     labs(
       title = paste("QC plot:", material_name),
-      subtitle = "Each line is one spectral file",
+      subtitle = "Each line is one spectral file. Dashed lines are flagged for removal.",
       x = "Wavelength (nm)",
       y = "Reflectance"
     ) +
-    scale_x_continuous(expand = expansion(mult = c(0.02, 0.25))) +
-    scale_y_continuous(limits = c(-0.05, 1.1)) +
+    scale_linetype_manual(values = c("FALSE" = "solid", "TRUE" = "dashed")) +
+    scale_x_continuous(expand = expansion(mult = c(0.02, 0.38))) +
     theme_bw() +
     theme(panel.grid.minor = element_blank())
 }
@@ -262,13 +321,14 @@ plot_material_interactive <- function(spectra_long, material_name, flagged_files
     layout(
       title = paste("QC plot:", material_name),
       xaxis = list(title = "Wavelength (nm)"),
-      yaxis = list(title = "Reflectance", range = c(0, 1)),
+      yaxis = list(title = "Reflectance", autorange = TRUE),
       legend = list(orientation = "v")
     ) |>
     event_register("plotly_click")
 }
 
-save_qc_plots <- function(spectra_long, qc_plot_dir, out_dir, output_prefix = "QC") {
+save_qc_plots <- function(spectra_long, qc_plot_dir, out_dir, output_prefix = "QC",
+                          flagged_files = character()) {
   dir_create(qc_plot_dir)
   dir_create(out_dir)
 
@@ -278,7 +338,7 @@ save_qc_plots <- function(spectra_long, qc_plot_dir, out_dir, output_prefix = "Q
     pull(material_id)
 
   for (mat in materials) {
-    p <- plot_material_static(spectra_long, mat)
+    p <- plot_material_static(spectra_long, mat, flagged_files)
     safe_mat <- str_replace_all(mat, "[^A-Za-z0-9]+", "_")
     ggsave(
       filename = file.path(qc_plot_dir, paste0("QC_", safe_mat, ".png")),
@@ -292,7 +352,7 @@ save_qc_plots <- function(spectra_long, qc_plot_dir, out_dir, output_prefix = "Q
   pdf_path <- file.path(out_dir, paste0(output_prefix, "-SpectraPlots.pdf"))
   pdf(pdf_path, width = 10, height = 6)
   on.exit(dev.off(), add = TRUE)
-  for (mat in materials) print(plot_material_static(spectra_long, mat))
+  for (mat in materials) print(plot_material_static(spectra_long, mat, flagged_files))
 
   pdf_path
 }
@@ -307,7 +367,12 @@ infer_measurement_settings <- function(instrumentModel) {
 }
 
 build_full_filename_no_ext <- function(projectId, herbariumCode, targetClass, kitNumber, measurementIndex) {
-  paste(paste0("PI", projectId), paste0("HC", herbariumCode), paste0("TC", targetClass), paste0("kit", kitNumber), measurementIndex, sep = "_")
+  target_code <- ifelse(
+    grepl("^TC", targetClass, ignore.case = TRUE),
+    toupper(targetClass),
+    paste0("TC", targetClass)
+  )
+  paste(paste0("PI", projectId), paste0("HC", herbariumCode), target_code, paste0("kit", kitNumber), measurementIndex, sep = "_")
 }
 
 export_good_files_and_metadata <- function(valid_files, flagged_files, form_values, out_dir, good_files_dir) {
@@ -316,7 +381,8 @@ export_good_files_and_metadata <- function(valid_files, flagged_files, form_valu
   output_prefix <- build_output_prefix(form_values)
 
   good_files <- valid_files |>
-    filter(!short_filename %in% flagged_files) |>
+    filter(filename_type == "material_identifier_found",
+           !short_filename %in% flagged_files) |>
     mutate(
       projectId = form_values$projectId,
       herbariumCode = form_values$herbariumCode,
@@ -341,11 +407,11 @@ export_good_files_and_metadata <- function(valid_files, flagged_files, form_valu
     stop("Duplicate export filenames detected. Check targetClass, kitNumber, and measurementIndex values.")
   }
 
-  copy_success <- file.copy(
-    from = good_files$path,
-    to = good_files$export_path,
-    overwrite = TRUE
-  )
+  copy_success <- if (nrow(good_files)) {
+    file.copy(from = good_files$path, to = good_files$export_path, overwrite = TRUE)
+  } else {
+    logical()
+  }
 
   export_log <- good_files |>
     mutate(copy_success = copy_success) |>
@@ -424,7 +490,7 @@ if (!file.exists(spectra_pdf_share)) {
     file.path(out_dir, "good_files_export_log.csv"),
     file.path(out_dir, "files_flagged_for_removal.csv"),
     spectra_pdf_share,
-    list.files(good_files_dir, full.names = TRUE)
+    good_files$export_path[copy_success]
   )
 
   files_for_zip <- files_for_zip[
@@ -486,7 +552,7 @@ build_output_prefix <- function(form_values) {
 # ============================================================
 
 ui <- fluidPage(
-  titlePanel("IHerbSpec data harmonization spectra QC and metadata builder"),
+  titlePanel("IHerbSpec data harmonization spectra QC and metadata builder v2"),
 
   sidebarLayout(
     sidebarPanel(
@@ -534,12 +600,13 @@ ui <- fluidPage(
         tabPanel(
           "File checks",
           h4("All material counts"),
+          p("Protocol targets, custom TC targets, and unclassified scans appear in QC plots. The kit export uses the harmonization materials."),
           DTOutput("file_counts"),
           h4("Missing materials (not found in any filename)"),
           DTOutput("missing_materials"),
           h4("Materials with fewer than five samples"),
           DTOutput("flagged_materials"),
-          h4("Files without a valid material identifier"),
+          h4("Unclassified files"),
           DTOutput("bad_filenames"),
           h4("QC output status"),
           verbatimTextOutput("qc_status")
@@ -617,15 +684,11 @@ server <- function(input, output, session) {
       dir_create(good_files_dir)
 
       write_csv(parsed$bad, file.path(out_dir, "bad_filenames.csv"))
-      write_csv(parsed$valid, file.path(out_dir, "parsed_file_inventory.csv"))
-
-      if (nrow(parsed$valid) == 0) {
-        stop("No readable files contained a valid material identifier in the filename.")
-      }
+      write_csv(parsed$qc, file.path(out_dir, "parsed_file_inventory.csv"))
       
       incProgress(0.35, detail = "Reading spectra")
-      spec <- read_spectral_files(parsed$valid)
-      spectra_long <- spectra_to_long(spec, parsed$valid)
+      spectra_long <- read_qc_spectra(parsed$qc)
+      if (!nrow(spectra_long)) stop("No readable spectra matched the file inventory.")
 
       incProgress(0.35, detail = "Saving multipage PDF and individual plots")
       pdf_path <- save_qc_plots(spectra_long, qc_plot_dir, out_dir)
@@ -633,7 +696,7 @@ server <- function(input, output, session) {
       parsed_data(list(
         valid = parsed$valid,
         bad = parsed$bad,
-        file_counts = check_file_counts(parsed$valid),
+        file_counts = check_file_counts(parsed$qc),
         missing_materials = check_missing_materials(parsed$valid),
         out_dir = out_dir,
         qc_plot_dir = qc_plot_dir,
@@ -669,7 +732,7 @@ server <- function(input, output, session) {
   output$flagged_materials <- renderDT({
     req(parsed_data())
     flagged <- parsed_data()$file_counts |>
-      filter(n_files < MIN_EXPECTED_FILES) |>
+      filter(material_id != UNCLASSIFIED_MATERIAL, n_files < MIN_EXPECTED_FILES) |>
       select(-material_id)
     datatable(flagged, options = list(pageLength = 25))
   })
@@ -699,8 +762,9 @@ server <- function(input, output, session) {
 
   observeEvent(input$material, {
     req(parsed_data(), input$material)
-    choices <- parsed_data()$valid |>
+    choices <- spectra_long_data() |>
       filter(material_id == input$material) |>
+      distinct(short_filename) |>
       arrange(short_filename) |>
       pull(short_filename)
     updateCheckboxGroupInput(
@@ -713,8 +777,9 @@ server <- function(input, output, session) {
 
   observeEvent(input$flagged_for_material, {
     req(parsed_data(), input$material)
-    choices <- parsed_data()$valid |>
+    choices <- spectra_long_data() |>
       filter(material_id == input$material) |>
+      distinct(short_filename) |>
       pull(short_filename)
 
     old <- flagged_files()
@@ -731,8 +796,9 @@ server <- function(input, output, session) {
     flagged_files(sort(unique(new)))
 
     if (!is.null(input$material) && !is.null(parsed_data())) {
-      choices <- parsed_data()$valid |>
+      choices <- spectra_long_data() |>
         filter(material_id == input$material) |>
+        distinct(short_filename) |>
         arrange(short_filename) |>
         pull(short_filename)
       updateCheckboxGroupInput(
@@ -803,7 +869,8 @@ server <- function(input, output, session) {
       )
     )
     parsed_data()$valid |>
-      filter(!short_filename %in% flagged_files()) |>
+      filter(filename_type == "material_identifier_found",
+             !short_filename %in% flagged_files()) |>
       transmute(
         fullFilename = paste0(
           build_full_filename_no_ext(
@@ -876,7 +943,8 @@ server <- function(input, output, session) {
     }
     
     files_to_export <- parsed_data()$valid |>
-      filter(!short_filename %in% flagged_files())
+      filter(filename_type == "material_identifier_found",
+             !short_filename %in% flagged_files())
 
     low_export_counts <- files_to_export |>
     count(targetClass, name = "n_exported") |>
@@ -888,7 +956,8 @@ final_pdf_path <- save_qc_plots(
   spectra_long = spectra_long_data(),
   qc_plot_dir = parsed_data()$qc_plot_dir,
   out_dir = parsed_data()$out_dir,
-  output_prefix = output_prefix
+  output_prefix = output_prefix,
+  flagged_files = flagged_files()
 )
 
 pdf_path_val(final_pdf_path)

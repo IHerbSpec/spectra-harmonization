@@ -1,27 +1,12 @@
-# From the repository root, in RStudio:
-# source("analyses/run_all.R")
-# Terminal: Rscript analyses/run_all.R [analyses/config/local.R]
-# To select a config when sourcing: options(iherbspec.config="config/local.R")
-local({
-  args <- commandArgs(trailingOnly = TRUE)
-  root <- if (file.exists("analyses/auxiliary/io.R")) "analyses" else 
-    if (file.exists("auxiliary/io.R")) "." else
-      stop("Run from the repository root or analyses/ directory.")
-  root <- normalizePath(root, winslash = "/", mustWork = TRUE)
-  config_file <- getOption("iherbspec.config", "config/analysis.R")
-  if (length(args) && any(grepl("^--file=.*run_all[.]R$", commandArgs()))) config_file <- args[1]
-  # Also accepts analyses/config/local.R from the repository root.
-  if (!file.exists(config_file)) config_file <- file.path(root, config_file)
-  config_file <- normalizePath(config_file, winslash = "/", mustWork = TRUE)
-  source(config_file, local = TRUE)
-  for (f in c("auxiliary/io.R", "auxiliary/preprocessing.R",
-              "auxiliary/characterization.R", "plotting/plotting_functions_spectra.R"))
-    source(file.path(root, f), local = TRUE)
-  config <- validate_config(config)
-  ctx <- list(root = root, config = config, config_file = config_file)
-  for (f in c("R/01_import_preprocess.R", "R/02_characterize.R", "R/03_plot.R")) {
-    message("Running ", f)
-    source(file.path(root, f), local = TRUE)
-  }
-  message("Complete: ", ctx$out)
-})
+# Start at the repository root after reviewing exclusions and detector-join settings.
+if (!file.exists("analyses/auxiliary/workflow.R")) stop("Run from the repository root.")
+steps <- c("01_review_datasets.R", "02_preview_sensor_joins.R", "03_preprocess.R",
+           "04_material_and_machine_repeatability.R", "05_internal_consistency.R",
+           "06_plot_median_spectra.R", "07_between_machine_consistency.R", "08_optic_agreement.R", "09_primary_instrument_agreement.R")
+if ("--transfer" %in% commandArgs(trailingOnly = TRUE)) steps <- c(steps, "10_compare_transformations.R")
+
+# Run each script in its own environment so functions and settings cannot leak between steps.
+for (step in steps) {
+  message("Running ", step)
+  sys.source(file.path("analyses/scripts", step), envir = new.env(parent = globalenv()))
+}

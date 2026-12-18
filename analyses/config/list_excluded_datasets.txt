@@ -1,0 +1,8 @@
+# One exact dataset folder name per line. Comment out entries for the initial review.
+SHARE-Kit24_MAINE_NaturaSpec_25594G8-noOptic  # Elevated short-wave scans; stepped TCW
+SHARE-kit1_HU_NaturaSpec-SN25394F6-surface  # Contact Probe setting, Elevated VIS reflectance, short-wave reflectance
+SHARE-kit14_MO_NaturaSpec-2-contact         # Uncorrected contact run
+SHARE-kit14_MO_NaturaSpec-3-surface-wrCorrection
+SHARE-kit14_MO_NaturaSpec-4-contact-wrCorrection
+SHARE-kit19_IRD-MPL_ASD-LabSpec-4     # low reflectance, pen-probe?
+SHARE-kit16_ALF-CIRAD_ASD-LabSpec-Pro-PP # Noisy pen-probe spectra

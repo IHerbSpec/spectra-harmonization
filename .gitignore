@@ -48,7 +48,13 @@ shiny_qc_outputs/
 
 
 .positai
-analyses/data/
-analyses/outputs/
+analyses/data/shared-folders/*
+!analyses/data/shared-folders/.gitkeep
+analyses/data/processed-datasets/*
+!analyses/data/processed-datasets/.gitkeep
+!analyses/outputs/
+analyses/outputs/*
+!analyses/outputs/.gitkeep
+analyses/config/*.backup*
 analyses/config/local.R
 analyses/config/datasets.local.csv

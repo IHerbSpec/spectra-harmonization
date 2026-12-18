@@ -9,7 +9,7 @@ Project documents:
 
 This repo hosts the scripts to run the shiny app for spectral data quality analysis and quality control (QA/QC). See instructions and functionality below.
 
-Additional subdirectories for data transformation and analysis can be added to the `analyses/` directory in the future as the project develops.
+See the [analysis workflow](analyses/README.md) for dataset review, preprocessing, and agreement analyses. Place unzipped submissions in `analyses/data/shared-folders/`.
 
 ## Repository structure
 
@@ -19,10 +19,10 @@ spectra-harmonization/
 ├── spectra-harmonization.Rproj
 ├── spectra-files-qc-app.R   # Shiny app for interactive QC and metadata export
 ├── test_data/               # .sed files for testing the Shiny app.
-├── scripts/
+├── analyses/scripts/
 │   ├── qc_spectra_files.R   # Batch QC script (plots and file counts only)
 │   └── qc_functions.R       # Shared helper functions (sourced automatically)
-└── analyses/                # Open folder for shared analysis workflows
+└── analyses/                # Cross-instrument harmonization workflow
 ```
 ---
 
