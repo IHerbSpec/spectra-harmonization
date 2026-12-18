@@ -16,13 +16,22 @@ See the [analysis workflow](analyses/README.md) for dataset review, preprocessin
 ```text
 spectra-harmonization/
 ├── README.md
+├── LICENSE
 ├── spectra-harmonization.Rproj
-├── spectra-files-qc-app.R   # Shiny app for interactive QC and metadata export
-├── test_data/               # .sed files for testing the Shiny app.
-├── analyses/scripts/
-│   ├── qc_spectra_files.R   # Batch QC script (plots and file counts only)
-│   └── qc_functions.R       # Shared helper functions (sourced automatically)
-└── analyses/                # Cross-instrument harmonization workflow
+├── spectra-files-qc-app.R    # Interactive QC and metadata export
+├── test_data/                # Example spectra for testing the Shiny app
+└── analyses/
+    ├── README.md             # Analysis workflow and commands
+    ├── run_all.R             # Run the numbered workflow
+    ├── run_example.R         # Run the example workflow
+    ├── scripts/              # Numbered workflow entry points
+    ├── auxiliary/            # Shared processing and plotting functions
+    ├── config/               # Dataset exclusions, instrument review, and plot styles
+    ├── docs/                 # Methods and diagnostic notes
+    ├── tests/                # Workflow checks
+    ├── old_scripts/           # Archived scripts, including batch QC
+    ├── data/                 # Local shared folders and processed datasets
+    └── outputs/              # Locally generated QC and analysis results
 ```
 ---
 
