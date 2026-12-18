@@ -44,10 +44,9 @@ groups <- data.frame(
             "SE NaturaSpec Ultra", "SE RS-3500", "All SE", "SVC HR-1024i"),
   optic = c("contact probe", "contact probe", "", "surface probe",
             "surface probe", "leaf clip", "", "LC-RP Pro, large spot"),
-  family = c("ASD", "ASD", "ASD", "SE", "SE", "SE", "SE", "SVC"),
-  color = c("#E24485", "#C00091", "#7A004D", "#208521",
-            "#8C3D86", "#D68500", "#145740", "#D64B35")
+  family = c("ASD", "ASD", "ASD", "SE", "SE", "SE", "SE", "SVC")
 )
+groups$color <- instrument_color(groups$model, groups$optic)
 pooled <- groups$optic == ""
 primary <- groups[!pooled, ]
 materials <- c("pnt3", "pnt1", "pap11", "magmac-ad", "tvk")

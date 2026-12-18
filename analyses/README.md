@@ -113,6 +113,23 @@ Open both PDFs in analyses/outputs/agreement/:
 
 Thin solid lines show repeat-scan variability for individual datasets. Thick solid lines average those curves within each instrument–optic configuration. In the focused PDF, dashed All ASD and All SE lines average the curves across the selected datasets for each manufacturer. Lower curves indicate more consistent repeat scans. Relative SD can be large where mean reflectance is close to zero.
 
+#### 5b. Measurement variability with different optical setups
+
+Does repeat-scan variability differ among optics for homogeneous materials and leaves?
+
+Run after Step 03.
+
+```bash
+Rscript analyses/scripts/05b_optic_repeatability.R
+```
+
+Open the two PDFs in `analyses/outputs/agreement/`:
+
+- `05b_homogeneous_optic_repeatability.pdf` shows PNT1, TCW, PNT2, and PAP11.
+- `05b_leaf_optic_repeatability.pdf` shows the abaxial and adaxial surfaces of MAGMAC, PHYMAC, and RAVMAD.
+
+Both figures show wavelength-specific relative SD, with reflectance on the first page and vector-normalized spectra on the second. Compare large and small SVC spots within each site–kit row. TAES also shows its very small spot. The MO row compares the surface and contact probes. The excluded MO contact run is included here for exploratory comparison. Its preprocessing logs are saved under `analyses/outputs/qc/optic-repeatability/`.
+
 ### 6. Median spectra across machines I: Median reflectance and vector-normalized curves
 
 How do typical spectra differ in magnitude and shape across machine–optic setups?

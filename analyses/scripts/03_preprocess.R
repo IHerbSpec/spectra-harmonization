@@ -47,3 +47,8 @@ publish <- function(stage, paths) {
 }
 publish(stage, paths)
 message("Analysis tables: ", paste(paths, collapse = ", "))
+
+# Plot the mean spectra after both processed CSVs are published.
+source("analyses/auxiliary/agreement_workflow.R")
+source("analyses/auxiliary/plot_preprocessed_mean_spectra.R")
+plot_preprocessed_mean_spectra()

@@ -82,7 +82,8 @@ if (!length(scans)) stop("No readable HR-1024i reflectance scans found.")
 dataset_by_scan <- vapply(scans, function(scan) scan$dataset, character(1))
 datasets <- datasets[datasets %in% dataset_by_scan]
 excluded <- setNames(tolower(datasets) %in% tolower(excluded_datasets), datasets)
-colors <- setNames(grDevices::hcl.colors(length(datasets), "Dark 3"), datasets)
+source("analyses/auxiliary/instrument_palette.R")
+colors <- setNames(instrument_family_colors("SVC", length(datasets)), datasets)
 # Alternate styles for the initial unfiltered review; show only exclusions dashed thereafter.
 line_types <- setNames(if (length(excluded_datasets)) ifelse(excluded, 2, 1) else
                          rep(c(1, 2), length.out = length(datasets)), datasets)

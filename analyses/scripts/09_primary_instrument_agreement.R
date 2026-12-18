@@ -90,8 +90,7 @@ write_primary <- function(path) {
     panels <- lapply(x, primary_metrics, material = material)
     if (is.null(panels[[1]])) next
     comparisons <- sort(unique(panels[[1]]$comparison[!panels[[1]]$reference]))
-    colors <- setNames(if (length(comparisons)) hcl.colors(length(comparisons), "Dark 3")
-                       else character(), comparisons)
+    colors <- instrument_pair_palette(comparisons)
 
     for (scale in names(panels)) {
       p <- panels[[scale]]
@@ -144,8 +143,7 @@ write_wavelength <- function(path) {
     panels <- lapply(spectra, primary_metrics, material = material, by_band = TRUE)
     if (is.null(panels[[1]])) next
     groups <- sort(unique(panels[[1]]$comparison[!panels[[1]]$reference]))
-    palette <- setNames(if (length(groups)) hcl.colors(length(groups), "Dark 3")
-                        else character(), groups)
+    palette <- instrument_pair_palette(groups)
     for (metric in c("bias", "rmse")) {
       for (scale in names(panels)) {
         p <- panels[[scale]]

@@ -35,15 +35,14 @@ write_focused_step07 <- function(report, path) {
               "SE NaturaSpec Ultra", "SE RS-3500", "All SE", "SVC HR-1024i"),
     optic = c("contact probe", "contact probe", "", "surface probe",
               "surface probe", "leaf clip", "", "LC-RP Pro, large spot"),
-    family = c("ASD", "ASD", "ASD", "SE", "SE", "SE", "SE", "SVC"),
-    color = c("#E24485", "#C00091", "#7A004D", "#208521",
-              "#8C3D86", "#D68500", "#145740", "#D64B35")
+    family = c("ASD", "ASD", "ASD", "SE", "SE", "SE", "SE", "SVC")
   )
   key <- function(d) {
     clean <- function(x) gsub("[^a-z0-9]", "", tolower(x))
     paste(sub("^(asd|svc|spectralevolution|se)", "", clean(d$model)),
           sub("^lcrppro", "", clean(d$optic)), sep = "/")
   }
+  style$color <- instrument_color(style$model, style$optic)
   style$key <- key(style)
   pooled <- style$optic == ""
   members <- lapply(seq_len(nrow(style)), function(i) {

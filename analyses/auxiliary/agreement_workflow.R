@@ -1,3 +1,5 @@
+source("analyses/auxiliary/instrument_palette.R")
+
 # Read aligned scans, retain fraction-scale reflectance, and select a common optic per model.
 read_analysis_data <- function() {
   raw <- workflow_csv(workflow_master())
@@ -83,19 +85,10 @@ write_profile_report <- function(d, stem, title, axes, legend_note = "", questio
     if (color_by_optic) paste(z$model, z$optic, sep = " / ") else z$model
   }
   write.csv(d, paste0(path, ".csv"), row.names = FALSE, na = "")
-  models <- sort(unique(d$model))
-  palette <- setNames(hcl.colors(length(models), "Dark 3"), models)
-  if (color_by_optic) {
-    keys <- sort(unique(color_key(d)))
-    palette <- setNames(hcl.colors(length(keys), "Dark 3"), keys)
-  }
-  # Apply the Step 06 and 07 ASD colors to the all-material reports.
-  if (stem %in% c("05_internal_consistency", "07_between_machine_consistency",
-                  "internal_consistency", "between_machine_consistency")) {
-    model_key <- sub("^asd", "", gsub("[^a-z0-9]", "", tolower(names(palette))))
-    palette[model_key == "fieldspec4"] <- "#E24485"
-    palette[model_key == "labspecpro"] <- "#C00091"
-  }
+  keys <- unique(d[c("model", "optic")])
+  palette <- setNames(instrument_color(keys$model,
+                      if (color_by_optic) keys$optic else ""), color_key(keys))
+  palette <- palette[!duplicated(names(palette))]
   pdf(paste0(path, ".pdf"), width = 11, height = 6, useDingbats = FALSE)
   on.exit(dev.off(), add = TRUE)
 

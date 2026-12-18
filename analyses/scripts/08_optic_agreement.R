@@ -111,7 +111,6 @@ write_optic_pdf <- function(path, difference) {
   spectra <- list(Reflectance = 100 * data$x$reflectance, `Vector normalized` = data$x$vn)
   fields <- if (difference) "value" else c("first", "second", "across")
   designs <- c("Same unit and kit", "Same kit, setup difference", "Across kits, setup difference")
-  colors <- c("#266C91", "#D47526", "#252525")
   pdf(path, width = 16, height = 8.3, useDingbats = FALSE)
   on.exit(dev.off(), add = TRUE)
   par(mfrow = c(2, 4), mar = c(4, 4.3, 3.1, 0.8), oma = c(0, 0, 4, 0))
@@ -126,6 +125,9 @@ write_optic_pdf <- function(path, difference) {
 
     for (i in seq_along(panels)) {
       p <- panels[[i]]
+      contrast <- contrasts[[i]]
+      colors <- c(instrument_color(contrast$model, c(contrast$a[1], contrast$b)),
+                  "#252525")
       plot(NA_real_, xlim = range(workflow_bands),
            ylim = if (difference) c(-limit, limit) else c(0, limit),
            xlab = "Wavelength (nm)",
@@ -156,7 +158,7 @@ write_optic_pdf <- function(path, difference) {
         else "How does repeatability compare across optics?",
         side = 3, outer = TRUE, line = 2.6, font = 2, cex = 1.22)
   mtext(if (difference) "First optic minus second | Thin: materials | Bold: mean across materials"
-        else "Blue: repeat scans, first optic | Dashed orange: repeat scans, second optic | Black: across optic medians",
+        else "Solid: repeat scans, first optic | Dashed: repeat scans, second optic | Black: across optic medians",
         side = 3, outer = TRUE, line = 1, cex = 0.85)
 }
 
