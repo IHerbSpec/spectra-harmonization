@@ -9,7 +9,7 @@ Project documents:
 
 This repo hosts the scripts to run the shiny app for spectral data quality analysis and quality control (QA/QC). See instructions and functionality below.
 
-See the [analysis workflow](analyses/README.md) for dataset review, preprocessing, and agreement analyses. Place unzipped submissions in `analyses/data/shared-folders/`.
+See the [analysis workflow](analyses/README.md) for dataset review, preprocessing, curated datasets, and agreement analyses. Place unzipped submissions in `analyses/data/shared-folders/`.
 
 ## Repository structure
 
